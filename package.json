@@ -12,6 +12,7 @@
     "dev": "ts-node src/cli.ts",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
+    "test": "node -r ts-node/register --test tests/*.test.ts",
     "start": "node dist/cli.js"
   },
   "keywords": [

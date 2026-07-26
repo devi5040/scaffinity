@@ -25,6 +25,56 @@ function resolveContent(value: unknown): string {
   return "";
 }
 
+function getJsonParseLocation(
+  raw: string,
+  error: unknown,
+): { line: number; column: number } | null {
+  if (!(error instanceof Error)) return null;
+
+  const directLocation = error.message.match(/line (\d+) column (\d+)/i);
+  if (directLocation) {
+    return {
+      line: Number(directLocation[1]),
+      column: Number(directLocation[2]),
+    };
+  }
+
+  const positionMatch = error.message.match(/position (\d+)/i);
+  if (!positionMatch) return null;
+
+  const position = Number(positionMatch[1]);
+  if (!Number.isInteger(position) || position < 0) return null;
+
+  const beforeError = raw.slice(0, position);
+  const lines = beforeError.split(/\r\n|\r|\n/);
+
+  return {
+    line: lines.length,
+    column: (lines[lines.length - 1] ?? "").length + 1,
+  };
+}
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export function formatBlueprintJsonParseError(
+  filePath: string,
+  raw: string,
+  error: unknown,
+): string {
+  const location = getJsonParseLocation(raw, error);
+  const locationText = location
+    ? ` at line ${location.line}, column ${location.column}`
+    : "";
+
+  return [
+    `Invalid JSON in blueprint file: ${filePath}${locationText}`,
+    `JSON parser error: ${getErrorMessage(error)}`,
+    "Validate the blueprint JSON syntax before retrying.",
+  ].join("\n");
+}
+
 async function processNode(
   node: StructureNode,
   currentPath: string,
@@ -93,8 +143,10 @@ export async function generateCommand(
 
     try {
       structre = JSON.parse(raw);
-    } catch {
-      spinner.fail(chalk.red("Invalid Json in blueprint file"));
+    } catch (error) {
+      spinner.fail(
+        chalk.red(formatBlueprintJsonParseError(jsonFile, raw, error)),
+      );
       process.exit(1);
     }
 
