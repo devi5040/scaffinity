@@ -2,9 +2,13 @@ import path from "path";
 import fs from "fs-extra";
 import chalk from "chalk";
 import ora from "ora";
+import ignore, { type Ignore } from "ignore";
 import { ExportOptions, StructureNode } from "../types";
 
+const IGNORE_FILE = ".scaffinityignore";
+
 const DEFAULT_IGNORE = [
+  IGNORE_FILE,
   "node_modules",
   ".git",
   "dist",
@@ -26,9 +30,24 @@ function matchesIgnore(name: string, ignoreList: string[]): boolean {
   });
 }
 
+async function projectRules(root: string): Promise<Ignore> {
+  const rules = ignore({ ignorecase: false });
+  const file = path.join(root, IGNORE_FILE);
+  try {
+    if ((await fs.lstat(file)).isFile()) {
+      rules.add(await fs.readFile(file, "utf8"));
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  return rules;
+}
+
 async function buildStructure(
   dirPath: string,
   ignoreList: string[],
+  rules: Ignore,
+  relativeDir: string,
   currentDepth: number,
   maxDepth: number,
 ): Promise<StructureNode> {
@@ -40,12 +59,18 @@ async function buildStructure(
   for (const entry of entries) {
     if (matchesIgnore(entry.name, ignoreList)) continue;
 
+    const relativePath = path.posix.join(relativeDir, entry.name);
+    if (rules.ignores(entry.isDirectory() ? `${relativePath}/` : relativePath))
+      continue;
+
     const fullPath = path.join(dirPath, entry.name);
 
     if (entry.isDirectory())
       result[entry.name] = await buildStructure(
         fullPath,
         ignoreList,
+        rules,
+        relativePath,
         currentDepth + 1,
         maxDepth,
       );
@@ -81,6 +106,8 @@ export async function exportCommand(
     const structure = await buildStructure(
       absolutePath,
       ignoreList,
+      await projectRules(absolutePath),
+      "",
       0,
       maxDepth,
     );

@@ -46,7 +46,8 @@ program
 
 // EXPORT
 program
-  .command("export <path>")
+  .command("export")
+  .argument("[path]", "Project to export", ".")
   .alias("e")
   .description("Export an existing project structure to a JSON blueprint")
   .option("-o, --output <file>", "Save blueprint to file (default: stdout)")

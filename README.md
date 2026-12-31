@@ -37,6 +37,7 @@ scaffinity generate blueprint.json --dry --verbose   # preview first
 ### 2. `export` — existing project → JSON blueprint
 
 ```bash
+scaffinity export                       # current directory
 scaffinity export ./my-project -o blueprint.json
 scaffinity export . --ignore dist coverage --depth 4
 ```
@@ -129,6 +130,22 @@ scaffinity export ./my-project -o team-blueprint.json
 | `-v, --verbose`      | Show each file/folder being created           |
 
 ### `export`
+
+Put a `.scaffinityignore` file in the root of the project you export to reuse
+[gitignore patterns](https://git-scm.com/docs/gitignore) across exports. For example,
+
+```gitignore
+# Only at the project root
+/scratch/
+# Anywhere in the tree
+*.tmp
+!keep.tmp
+```
+
+Patterns are relative to the exported project, even when you run the command
+from another directory. Scaffinity skips the rules file itself. Built-in
+exclusions and `--ignore` still apply independently, so `!` only overrides
+earlier rules in `.scaffinityignore`.
 
 | Option                       | Description                              |
 | ---------------------------- | ---------------------------------------- |
